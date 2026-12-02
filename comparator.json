@@ -1,0 +1,18 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow357489.mathoverflow_357489",
+    "Mathoverflow357489.eventually_classesNonNil3_div_le",
+    "Mathoverflow357489.classesStrictNil3_tendsto_one",
+    "Mathoverflow357489.equivClassesNil3_tendsto_one",
+    "Mathoverflow357489.labelledNil3_tendsto_one",
+    "Mathoverflow357489.eventually_labelledNonNil3_div_le"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

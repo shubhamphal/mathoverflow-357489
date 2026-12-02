@@ -1,0 +1,1087 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[expansion=false]{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{array,booktabs}
+\usepackage[margin=1in]{geometry}
+\usepackage[hidelinks,bookmarks=false]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\numberwithin{equation}{section}
+\raggedbottom
+\emergencystretch=1.5em
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\DeclareRobustCommand{\leandecl}[1]{\texttt{\allowbreak #1}}
+
+\title{Almost All Finite Semigroups Are Nilpotent of Degree 3}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 20M10, 05A16; Secondary 05C30, 20B25, 68V20}
+\keywords{Finite semigroups, 3-nilpotent semigroups, asymptotic enumeration, isomorphism classes,
+automorphism rigidity, Kleitman--Rothschild--Spencer theorem, Lean 4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+A semigroup $S$ is \emph{nilpotent of degree $3$} (or \emph{$3$-nilpotent}) if every product of
+three elements takes the same value: there exists $z \in S$ such that $(ab)c = z$ for all
+$a, b, c \in S$. In 1976, Kleitman, Rothschild, and Spencer proved that asymptotically almost all
+\emph{labelled} semigroups on an $n$-element set are $3$-nilpotent. Whether the same holds for
+\emph{isomorphism classes} of semigroups of order $n$---that is, whether $S_3(n) / S(n) \to 1$ as
+$n \to \infty$, where $S(n)$ (OEIS A027851) counts isomorphism classes of $n$-element semigroups
+and $S_3(n)$ counts isomorphism classes of $n$-element $3$-nilpotent semigroups---has remained an
+open folklore conjecture of semigroup theory for five decades, posed explicitly by John C.\ Baez on
+MathOverflow (Question 357489, April 14, 2020) and highlighted in work of Distler and Mitchell
+(2012), Sweeney (2024, 2025), and Dolinka, FitzGerald, and Mitchell (2026). Because a single
+isomorphism class admits between $1$ and $n!$ distinct labellings, a rare family of
+non-$3$-nilpotent semigroups with large automorphism groups receives up to a factor-$n!$ boost in
+unlabelled counting, whereas the labelled error rate $\exp(-\Theta(n))$ falls short of
+$1 / n! = \exp(-(1 + o(1)) n \log n)$ by a logarithmic factor in the exponent.
+
+We resolve this conjecture affirmatively and unconditionally with an explicit exponential rate:
+for all sufficiently large $n$,
+\[
+  \frac{S(n) - S_3(n)}{S_3(n)} \le e^{-n / 3},
+  \qquad\text{and hence}\qquad
+  \lim_{n \to \infty} \frac{S_3(n)}{S(n)} = 1.
+\]
+As immediate corollaries, the same asymptotic density $1$ holds for \emph{strictly} $3$-nilpotent
+semigroups ($S^3 = \{z\} \ne S^2$, excluding the unique null isomorphism class) and for equivalence
+classes of order-$n$ semigroups up to isomorphism and anti-isomorphism (OEIS A001423). Our proof
+simultaneously establishes, from first principles and without any external enumeration hypothesis,
+the complete Kleitman--Rothschild--Spencer theorem for labelled semigroups (OEIS A023814) with the
+explicit bound $(L(n) - L_3(n)) / L_3(n) \le e^{-4 n / 5}$ for all sufficiently large $n$. The
+entire argument has been formally verified in Lean~4 against Mathlib using only the standard
+foundational axioms (\texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}).
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Main Results}\label{sec:intro}
+
+\subsection{Historical background}\label{subsec:history}
+Let $L(n)$ denote the number of associative binary operations on $[n] := \{0, 1, \dots, n - 1\}$
+(OEIS A023814), let $S(n)$ denote the number of isomorphism classes of semigroups of order $n$
+(OEIS A027851), and let $E(n)$ denote the number of equivalence classes of semigroups of order $n$
+up to isomorphism and anti-isomorphism (OEIS A001423~\cite{OEIS,For55,SYT94,DK14,DJKK12}). Let
+$L_3(n)$, $S_3(n)$, and $E_3(n)$ denote the corresponding counts of semigroups that are
+\emph{nilpotent of degree $3$}, meaning that there exists an element $z$ with $(ab)c = z$ for all
+$a, b, c$. (By associativity, any such $z$ satisfies $z x = ((x x) x) x = (x x)(x x) = z$ and
+$x z = x ((x x) x) = (x (x x)) x = z$ for every $x$, so $z$ is automatically the unique two-sided
+zero element.) Writing
+\begin{equation}\label{eq:F0-def}
+  F_0(n) := \max_{1 \le m < n} m^{(n - m)^2},
+  \qquad
+  \phi(n, m) := (n - m)^2 \log m
+\end{equation}
+(with $\log$ the natural logarithm throughout), the unique asymptotic maximum of $\phi(n, m)$
+occurs at $m_* = (1 / 2 + o(1))\, n / \log n$, where
+\[
+  \log F_0(n)
+  = n^2 \biggl(\log n - \log(2 \log n) - 1
+      + O\biggl(\frac{\log \log n}{\log n}\biggr)\biggr).
+\]
+For every $1 \le m < n$, fixing the partition $[n] = B \sqcup A$ with $B = \{0, \dots, m - 1\}$ and
+$A = \{m, \dots, n - 1\}$ together with an arbitrary map $g : A \times A \to B$, and defining
+$x \cdot y = g(x, y)$ for $(x, y) \in A \times A$ and $x \cdot y = 0$ otherwise produces a
+$3$-nilpotent semigroup on $[n]$ with absorbing zero $0$. This yields the elementary lower bounds
+\begin{equation}\label{eq:F0-lower}
+  L_3(n) \ge F_0(n),
+  \qquad
+  S_3(n) \ge \frac{F_0(n)}{n!}
+  \qquad (n \ge 2).
+\end{equation}
+
+In their 1976 paper, Kleitman, Rothschild, and Spencer~\cite{KRS76} proved that
+$L_3(n) / L(n) \to 1$ as $n \to \infty$; see Koubek and R\"odl~\cite{KR85} for the analogous
+labelled theorem for monoids, and J\"urgensen, Migliorini, and Sz\'ep~\cite{JMS91} and
+Grillet~\cite{Gri15} for structural and rigidity properties of finite $3$-nilpotent semigroups.
+Exact enumeration of $E(n)$ and $S(n)$ for small orders by Forsythe~\cite{For55}, Satoh, Yama, and
+Tokizawa~\cite{SYT94}, Distler and Kelsey~\cite{DK14}, and Distler, Jefferson, Kelsey, and
+Kotthoff~\cite{DJKK12}---culminating at $n = 10$ in $E(10) = 12{,}418{,}001{,}077{,}381{,}302{,}684$
+and $S(10) = 24{,}836{,}001{,}541{,}112{,}970{,}975$, with all but $718{,}981{,}858{,}383{,}872$
+equivalence classes $3$-nilpotent ($E_3(10) / E(10) \approx 0.999942$), computed via the
+finite-sum formula for $S_3(n)$ and $E_3(n)$ due to Distler and Mitchell~\cite{DM12}---strongly
+supported the folklore conjecture that almost all finite semigroups \emph{up to isomorphism} are
+likewise $3$-nilpotent.
+
+Yet passing from $L_3(n) / L(n) \to 1$ to $S_3(n) / S(n) \to 1$ has remained open for fifty years,
+as emphasized by Distler and Mitchell~\cite{DM12}, Baez (and Steinberg in the discussion
+thereof)~\cite{Bae20}, Grillet~\cite{Gri15}, Sweeney~\cite{Swe24,Swe25}, and Dolinka, FitzGerald,
+and Mitchell~\cite{DFM26}. Although almost all $3$-nilpotent semigroups have trivial automorphism
+group, the labelled complement $L(n) - L_3(n)$ has size at least
+$\exp(\log F_0(n) - \Theta(n))$---for instance, adjoining a single extra element $u$ with
+$u^2 = u$ or low-rank action to a $3$-nilpotent semigroup of order $n - 1$---which exceeds
+$F_0(n) / n!$ by a factor of $\exp((1 + o(1)) n \log n)$. Consequently, dividing a labelled upper
+bound by $1$ in place of $n!$ fails precisely on near-extremal semigroups whose residual set
+$B_1 = [n] \setminus (A \cup A \cdot A)$ has cardinality $1 \le q = |B_1| = O(\log n)$, where an
+individual semigroup could a priori admit up to $(n - 1)!$ automorphisms. (Even the weaker property
+that asymptotically almost all isomorphism classes possess a two-sided zero~\cite{Swe24}, where the
+residual exponent enjoys a super-factorial $\exp(-(1/2) n \log n)$ decay once two-sided zeros are
+excluded, does not control non-$3$-nilpotent semigroups \emph{with} a zero, such as an extremal
+$3$-nilpotent semigroup on $[n - 1]$ extended by an idempotent $u^2 = u$ that annihilates
+$[n - 1]$, which occur at density $\exp(-\Theta(n))$.)
+
+\subsection{Statement of main results}\label{subsec:results}
+For $n \in \N$ and a predicate $P$ on binary operations $m : [n] \times [n] \to [n]$, write
+$\mathrm{classes}(n, P)$ (\leandecl{classes}) for the number of isomorphism classes of operations
+satisfying $P$ under the conjugation action of the symmetric group $\mathrm{Sym}(n)$ (where
+$m_1 \cong m_2$, \leandecl{Iso}, means $\exists \sigma \in \mathrm{Sym}(n)$, $\forall a, b$,
+$\sigma(m_1(a, b)) = m_2(\sigma(a), \sigma(b))$), and write $\mathrm{equivClasses}(n, P)$
+(\leandecl{equivClasses}) for the number of equivalence classes under isomorphism or
+anti-isomorphism (\leandecl{EquivOrAnti}: $m_1 \cong m_2$ or $m_1 \cong m_2^{\mathrm{op}}$, where
+$m^{\mathrm{op}}(a, b) = m(b, a)$ is \leandecl{flipOp}). Define the predicates (\leandecl{Assoc},
+\leandecl{Nil3}, \leandecl{StrictNil3})
+\begin{align*}
+  \mathrm{Assoc}(m) &:\Longleftrightarrow \forall a, b, c \in [n],\;
+    m(m(a, b), c) = m(a, m(b, c)), \\
+  \mathrm{Nil3}(m) &:\Longleftrightarrow \mathrm{Assoc}(m) \wedge
+    \exists z \in [n],\; \forall a, b, c \in [n],\; m(m(a, b), c) = z, \\
+  \mathrm{StrictNil3}(m) &:\Longleftrightarrow \mathrm{Assoc}(m) \wedge
+    \exists z \in [n],\; \bigl(\forall a, b, c \in [n],\; m(m(a, b), c) = z\bigr) \\
+  &\qquad\qquad\qquad \wedge \bigl(\exists a, b \in [n],\; m(a, b) \ne z\bigr),
+\end{align*}
+and write $S(n) = \mathrm{classes}(n, \mathrm{Assoc})$, $S_3(n) = \mathrm{classes}(n, \mathrm{Nil3})$,
+$E(n) = \mathrm{equivClasses}(n, \mathrm{Assoc})$, $E_3(n) = \mathrm{equivClasses}(n, \mathrm{Nil3})$,
+$L(n) = |\{m : \mathrm{Assoc}(m)\}|$ (\leandecl{labelledSemigroups}), and
+$L_3(n) = |\{m : \mathrm{Nil3}(m)\}|$ (\leandecl{labelledNil3}).
+
+\begin{theorem}[Resolution of MathOverflow 357489]\label{thm:main}
+For all sufficiently large $n \in \N$,
+\begin{equation}\label{eq:main-rate}
+  \frac{S(n) - S_3(n)}{S_3(n)}
+  = \frac{\mathrm{classes}(n, \mathrm{Assoc}) - \mathrm{classes}(n, \mathrm{Nil3})}
+         {\mathrm{classes}(n, \mathrm{Nil3})}
+  \le e^{-n / 3}
+\end{equation}
+(formalized as \leandecl{eventually\_classesNonNil3\_div\_le}), and in particular
+(\leandecl{mathoverflow\_357489})
+\[
+  \lim_{n \to \infty} \frac{S_3(n)}{S(n)} = 1.
+\]
+\end{theorem}
+
+\begin{corollary}[Strict degree-$3$ nilpotency and equivalence classes]\label{cor:variants}
+Both for strict index-$3$ nilpotency (\leandecl{classesStrictNil3\_tendsto\_one}, excluding the
+unique isomorphism class of null semigroups $S^2 = \{z\}$ for each $n \ge 1$, as in~\cite{DM12})
+and for equivalence classes up to isomorphism and anti-isomorphism
+(\leandecl{equivClassesNil3\_tendsto\_one}, OEIS A001423; using the $2$-to-$1$ quotient comparison
+noted by Y.~de Cornulier in~\cite{Bae20}),
+\[
+  \lim_{n \to \infty}
+    \frac{\mathrm{classes}(n, \mathrm{StrictNil3})}{\mathrm{classes}(n, \mathrm{Assoc})} = 1
+  \qquad\text{and}\qquad
+  \lim_{n \to \infty} \frac{E_3(n)}{E(n)}
+  = \lim_{n \to \infty}
+      \frac{\mathrm{equivClasses}(n, \mathrm{Nil3})}{\mathrm{equivClasses}(n, \mathrm{Assoc})} = 1.
+\]
+\end{corollary}
+
+\begin{theorem}[Self-contained Kleitman--Rothschild--Spencer theorem]\label{thm:krs}
+For all sufficiently large $n \in \N$, the labelled counts satisfy
+\begin{equation}\label{eq:krs-rate}
+  \frac{L(n) - L_3(n)}{L_3(n)} \le e^{-4 n / 5},
+  \qquad\text{and hence}\qquad
+  \lim_{n \to \infty} \frac{L_3(n)}{L(n)} = 1,
+\end{equation}
+formalized as \leandecl{eventually\_labelledNonNil3\_div\_le} and
+\leandecl{labelledNil3\_tendsto\_one}.
+\end{theorem}
+
+All six statements of Theorems~\ref{thm:main} and~\ref{thm:krs} and Corollary~\ref{cor:variants}
+are packaged together in \leandecl{summary}. (For the small boundary cases, $S_3(0) = 0$ and
+$S(0) = 1$, $S_3(1) = S(1) = 1$, $S_3(2) = 1$ and $S(2) = 5$, while for all $n \ge 2$ we have
+$S(n) \ge S_3(n) \ge 1$ and $E(n) \ge E_3(n) \ge 1$, so no denominator vanishes eventually.)
+
+\subsection{Overview of the proof and the automorphism-rigidity mechanism}\label{subsec:overview}
+The central mechanism that bridges the factor-$n!$ gap between labelled and unlabelled enumeration
+is an exact \emph{orbit-stabilizer weighting coupled with two-tier automorphism rigidity} on the
+critical small-defect peak window. Write $\mathcal{N}(N) := \{m : \mathrm{Assoc}(m) \wedge
+\neg \mathrm{Nil3}(m)\}$ for the set of labelled non-$3$-nilpotent semigroups on $[N]$. Because
+$\mathcal{N}(N)$ is invariant under relabelling, orbit-stabilizer yields
+\begin{equation}\label{eq:os-intro}
+  (S(N) - S_3(N)) \cdot N! = \sum_{m \in \mathcal{N}(N)} |\mathrm{Aut}(m)|,
+  \qquad
+  F_0(N) \le S_3(N) \cdot N! \qquad (N \ge 2).
+\end{equation}
+Thus Theorem~\ref{thm:main} reduces to establishing the automorphism-weighted labelled bound
+\begin{equation}\label{eq:weighted-goal}
+  \sum_{m \in \mathcal{N}(N)} |\mathrm{Aut}(m)| \le e^{-N / 3}\, F_0(N)
+\end{equation}
+for all sufficiently large $N$. Crucially, \eqref{eq:weighted-goal} avoids paying an $N!$ factor on
+typical semigroups of sub-exponential or moderately exponential automorphism size, and demands a
+compensating factor-$N!$ table compression \emph{only} for pairs $(m, \sigma)$ in which
+$\sigma \in \mathrm{Aut}(m)$ moves many generators.
+
+For each semigroup $m$ on $[N]$, choose a maximum-cardinality \emph{multiplicatively independent}
+subset $A = A_{\max}(m) \subseteq [N]$ (\leandecl{IsMulIndep}, \leandecl{maxIndepSet}), meaning
+$(A \cdot A) \cap A = \emptyset$, and partition $[N] = A \sqcup B_0 \sqcup B_1$, where
+$B_0 = A \cdot A$ (\leandecl{coreB0}) has size $m_1 = |B_0|$ and
+$B_1 = [N] \setminus (A \cup B_0)$ (\leandecl{remB1}) has size $q = |B_1|$, so
+$a = |A| = N - m_1 - q$. Fix absolute constants $M_{\mathrm{th}} := 2^{150}$ (\leandecl{Mth}) and
+$D_\varepsilon := 10^{50}$ ($\varepsilon = 10^{-50}$), and write $L := \log N$. Define the
+\emph{critical window} $\mathcal{C}(N) \subseteq \mathcal{N}(N)$ by
+\begin{equation}\label{eq:crit-window}
+  |A| \ge (1 - \varepsilon) N,
+  \qquad
+  \frac{9}{20}\,\frac{N}{L} \le m_1 \le \frac{11}{20}\,\frac{N}{L},
+  \qquad
+  1 \le q \le 2 L.
+\end{equation}
+The proof proceeds in three stages:
+\begin{enumerate}
+\item \emph{Sub-factorial decay outside $\mathcal{C}(N)$.} Every non-$3$-nilpotent regime outside
+  $\mathcal{C}(N)$---namely (i) large complement $|A| < (1 - \varepsilon) N$
+  (Section~\ref{subsec:largem}), (ii) very small core $m_1 < N / L^2$ or off-peak core
+  $m_1 \notin [\frac{9}{20} N / L, \frac{11}{20} N / L]$ (Section~\ref{subsec:offcrit}),
+  (iii) pure core $q = 0$ with $\neg \mathrm{Nil3}(m)$ via a constant-action dichotomy on the
+  associative excess parameter $d(m, A)$ (Section~\ref{subsec:d0}), and (iv) peak core with
+  $q > 2 L$ (Sections~\ref{subsec:offcrit} and~\ref{subsec:branches})---has total labelled
+  cardinality at most $e^{-(5/4) N L} F_0(N)$. Multiplying by the trivial upper bound
+  $|\mathrm{Aut}(m)| \le N! \le e^{N L}$ contributes at most
+  $e^{-(1/4) N L} F_0(N) \le e^{-N} F_0(N)$.
+
+\item \emph{Uniform $e^{-N}$ labelled decay inside $\mathcal{C}(N)$ (proving
+  Theorem~\ref{thm:krs}).} Replacing coarse $2^{\Theta(N)}$ subset factors by sharp
+  $\binom{N}{m_1} N^{q + O(g)} 2^{3 q}$ encodings, removing the $N^{2 m_1}$ side-frame factor and
+  border loss at $d = 0$ via Lemma~\ref{lem:d0-action}, and choosing $M_{\mathrm{th}} = 2^{150}$ so
+  that the low-$B_0$-row branch $(F_2)$ saves at least $2.28 q N$ against the $1.17 q N$ baseline
+  cost of recording $B_1 \times B_0$ and $B_0 \times B_1$, we prove
+  $|\mathcal{C}(N)| \le e^{-N} F_0(N)$ (Sections~\ref{subsec:tight}--\ref{subsec:branches}).
+  Combining this with Stage~1 gives $|\mathcal{N}(N)| \le 2 e^{-N} F_0(N) \le e^{-4 N / 5} F_0(N)$
+  and hence Theorem~\ref{thm:krs}.
+
+\item \emph{Two-tier automorphism rigidity inside $\mathcal{C}(N)$ (Section~\ref{sec:aut}).} For
+  each $m \in \mathcal{C}(N)$ and $\sigma \in \mathrm{Aut}(m)$, define the moved-generator set
+  $M(m, \sigma) := \{x \in A_{\max}(m) : \sigma(x) \ne x\}$ (without assuming that $A_{\max}(m)$ is
+  $\sigma$-invariant):
+  \begin{itemize}
+  \item \emph{Tier~1 ($|M(m, \sigma)| \le 600$).} Every vertex outside
+    $M(m, \sigma) \cup B_0 \cup B_1$ lies in $A \setminus M(m, \sigma)$ and is fixed by $\sigma$.
+    Hence $\sigma$ is uniquely determined by $M(m, \sigma)$ ($\le N^t$ choices for
+    $t = |M(m, \sigma)|$) and its restriction to $M(m, \sigma) \cup B_0 \cup B_1$
+    ($\le N^{t + m_1 + q}$ choices), yielding at most
+    \[
+      601 \cdot N^{1200 + m_1 + q}
+      \le \exp\biggl(\frac{11}{20}\, N + O(L^2)\biggr)
+      \le e^{0.56 N}
+    \]
+    such automorphisms per $m \in \mathcal{C}(N)$. Here a decisive numerical comparison enters:
+    because the extremal core satisfies $m_* = (1/2 + o(1)) N / \log N$, even the full symmetric
+    group on $B_0$ has cardinality $m_1! \le m_1^{m_1} = e^{(1/2 + o(1)) N}$, whose exponent $1/2$
+    is \emph{strictly smaller} than the labelled decay exponent $1$ of
+    $|\mathcal{C}(N)| \le e^{-N} F_0(N)$. Multiplying directly yields
+    $\sum_{m \in \mathcal{C}(N)} |\mathrm{Aut}_{\le 600}(m)| \le e^{-0.44 N} F_0(N)$.
+
+  \item \emph{Tier~2 ($|M(m, \sigma)| > 600$).} Stratify further by the generation and excess
+    parameters $(g, d)$. When $g \ge 500$ or $d \ge 10$, our tight $(g, d)$-saving bounds the
+    labelled count by $e^{-3 N L} F_0(N)$ against $1.12 q N \le 2.24 N L$, so multiplying by
+    $N! \le e^{N L}$ leaves at most $e^{-2 N L} F_0(N)$. When $g < 500$ and $d < 10$, on each
+    enriched tight fiber the row-guard set
+    $G_R = X_R \cup \mathrm{Bdr}_R \cup \{y_i^R : 0 \le i \le d\}$ has size at most
+    $r_1 + (2 d + 1) + (d + 1) \le 528 \le 532$ and the column-guard set
+    $G_C = X_C \cup \mathrm{Bdr}_C$ has size at most $c_1 + (2 d + 1) \le 518 \le 530$. Thus
+    $|M(m, \sigma) \setminus G_R| \ge 69 \ge 30$; extracting a $10$-element $\sigma$-independent
+    subset $T \subseteq M(m, \sigma) \setminus G_R$ ($\sigma(x) \notin T$ for all $x \in T$), we
+    omit the entire rectangle $\Omega = T \times (A \setminus G_C)$ of cardinality at least
+    $10(a - 530) \ge 9.8 N$ from the $A \times A \to B_0$ table. Recording
+    $(A \times A) \setminus \Omega$ still determines, without circularity, all of $A \times B_0$,
+    $B_0 \times A$, $B_1 \times A$, $A \times B_1$, and $B_0 \times B_0$, and hence every entry
+    $m(u, v)$ with $u \notin T$; for $u \in T$, $\sigma(u) \notin T$ then pins down
+    $m(u, v) = \sigma^{-1}(m(\sigma(u), \sigma(v)))$. The omitted rectangle saves at least
+    $9 N L$ in the logarithm, overcoming $1.10 q N + \log(N!) + 10 L \le 3.5 N L$ with more than
+    $5 N L$ to spare.
+  \end{itemize}
+\end{enumerate}
+
+\section{Preliminaries, Asymptotics of \texorpdfstring{$F_0(N)$}{F0(N)}, and Large Complements}
+\label{sec:prelim}
+
+\subsection{Combinatorial fiber and digraph independent-set lemmas}\label{subsec:comb}
+Our counting reductions rest on elementary finite-set projection inequalities for key fibers
+(\leandecl{card\_le\_mul\_of\_key} and \leandecl{sum\_le\_mul\_of\_key}), for coordinatewise product
+palettes (namely \leandecl{card\_le\_prod\_of\_palette} and, in split form,
+\leandecl{card\_image\_split\_palette\_le}), and for restricted function spaces (see
+\leandecl{card\_le\_pow\_mul\_of\_restrict} and its weighted counterpart
+\leandecl{sum\_le\_pow\_mul\_of\_restrict}). We combine these with the descending-factorial bound
+$\binom{n}{k} \le n^k$ (\leandecl{choose\_le\_pow} together with the powerset corollary
+\leandecl{card\_powersetCard\_le\_pow}), its bounded-size image consequence
+$|\{f(x) : x \in S\}| \le 2 N^k$ when $|f(x)| \le k$ and $N \ge 1$
+(\leandecl{card\_image\_card\_le\_le}), and the Stirling-type inequality
+(\leandecl{log\_choose\_le})
+\begin{equation}\label{eq:log-choose}
+  \log \binom{N}{m} \le m\biggl(1 + \log \frac{N}{m}\biggr) \qquad (1 \le m \le N),
+\end{equation}
+proved directly from $\binom{N}{m} m! \le N^m$ and $m^m / m! \le e^m$. When $m \ge 1$ lies in the
+peak interval $\frac{9}{20} N / L \le m \le \frac{11}{20} N / L$ with $L \ge 10^5$ and
+$\log(2 L) / L < 1 / 40000$, \eqref{eq:log-choose} implies $\log \binom{N}{m} \le N / 1000$
+(\leandecl{log\_choose\_peak\_le}).
+
+For loopless functional digraphs of out-degree $1$ or $2$, averaging total degree and deleting a
+minimum-degree vertex together with its in- and out-neighbors gives by induction:
+\begin{itemize}
+\item (\leandecl{exists\_indep\_one\_ceil}) If $S$ is a finite set and $f(v) \ne v$ for all
+  $v \in S$, there exists $Z \subseteq S$ of cardinality $\lceil |S| / 3 \rceil$ such that
+  $f(z) \notin Z$ for all $z \in Z$.
+\item (\leandecl{exists\_indep\_two\_ceil}) If $S$ is a finite set and $f_1(v) \ne v$,
+  $f_2(v) \ne v$ for all $v \in S$, there exists $Z \subseteq S$ of cardinality
+  $\lceil |S| / 5 \rceil$ such that $f_1(z) \notin Z$ and $f_2(z) \notin Z$ for all $z \in Z$.
+\end{itemize}
+
+\subsection{Asymptotic profile and off-peak gaps of \texorpdfstring{$\phi(N, m)$}{phi(N, m)}}
+\label{subsec:f0}
+Recall $F_0(N)$ (\leandecl{F0}, with $F_0(N) \ge 1$ for $N \ge 2$ by \leandecl{F0\_pos}) and
+$\phi(N, m) = (N - m)^2 \log m$ (\leandecl{phi}), so $\phi(N, m) \le \log F_0(N)$ for all
+$1 \le m < N$ (\leandecl{phi\_le\_log\_F0}). Evaluating $\phi(N, m)$ at
+$m = \lfloor N / (2 L) \rfloor$ yields (\leandecl{eventually\_log\_F0\_ge}), for all sufficiently
+large $N$,
+\begin{equation}\label{eq:log-F0-lb}
+  \log F_0(N) \ge N^2 \biggl(L - \log(2 L) - 1 - \frac{4 \log(2 L)}{L}\biggr).
+\end{equation}
+Comparing $\phi(N, m)$ against \eqref{eq:log-F0-lb} using the strict concavity and monotonicity of
+$c \mapsto -\log c - 2 c$ at its unique maximizer $c = 1/2$ yields four simultaneous quantitative
+gap estimates (\leandecl{eventually\_phi\_gaps}), holding for all sufficiently large $N$:
+\begin{enumerate}
+\item $\phi(N, m) - \log F_0(N) \le -\frac{1}{300} N^2$ for all $1 \le m < \frac{9}{20} N / L$;
+\item $\phi(N, m) - \log F_0(N) \le -\frac{1}{5} N^2 \log\bigl(\frac{N}{m L}\bigr)$ for all
+  $1 \le m \le \frac{N}{10 L}$;
+\item $\phi(N, m) - \log F_0(N) \le -\frac{1}{300} N^2$ for all
+  $\frac{11}{20} N / L < m < N$;
+\item $\phi(N, m) - \log F_0(N) \le -\frac{1}{2} m N L$ for all
+  $\frac{5 N}{L} \le m \le \frac{N}{3}$.
+\end{enumerate}
+
+\subsection{Large-complement semigroups (\texorpdfstring{$|A_{\max}| < (1 - \varepsilon) N$}{|Amax| < (1 - eps)N})}
+\label{subsec:largem}
+Set $D_\varepsilon = 10^{50}$ and $\varepsilon = 1 / D_\varepsilon$. For each labelled semigroup
+$m \in \mathrm{allSemigroups}(N)$ (\leandecl{allSemigroups}) satisfying
+$D_\varepsilon |A_{\max}(m)| < (D_\varepsilon - 1) N$, we execute a symmetric two-sided greedy
+compression with threshold $K = \lfloor N / L^2 \rfloor$ (\leandecl{CompStep},
+\leandecl{exists\_validSteps}). While the active set $R \subseteq [N]$ contains an element
+$g \in R$ whose non-self left-multiplication image
+$\mathrm{leftHit}(m, g, R) = \{m(g, y) \in R : y \in R,\; m(g, y) \ne y\}$ (\leandecl{leftHit}) or
+right-multiplication image $\mathrm{rightHit}(m, g, R)$ (\leandecl{rightHit}) has cardinality
+exceeding $K$, choose such a $g$, select a $K$-element subset $Z \subseteq R \setminus \{g\}$ inside
+that image with witnessing preimages outside $Z$ via \leandecl{exists\_indep\_one\_ceil}, record
+$(g, Z)$ together with the full row and column of $g$ on $[N]$, and update $R \leftarrow
+R \setminus Z$. By associativity---writing $z = m(g, y)$ with $y \in R \setminus Z$ so that
+$m(z, u) = m(g, m(y, u))$ and $m(u, z) = m(m(u, g), y)$, and symmetrically for right hits---once
+$m|_{R \times R}$ is fixed at termination, every entry of $m$ on $[N] \times [N]$ is uniquely
+reconstructed in reverse step order (\leandecl{op\_eq\_of\_validSteps\_univ}).
+
+The algorithm terminates after $t \le N / K \le 2 L^2$ steps at a residual set $R$ of cardinality
+$r = N - w$ such that $|\mathrm{leftHit}(m, x, R)| \le K$ and $|\mathrm{rightHit}(m, x, R)| \le K$
+for every $x \in R$. Consequently, every product $m(x, y)$ with $(x, y) \in R \times R$ lies in the
+row-dependent palette $R^c \cup \mathrm{leftHit}(m, x, R) \cup \{y\}$ of cardinality at most
+$B := w + K + 1$. Recording the left-hit palettes for all $x \in R$ costs at most
+$(N + 1)^{K N} \le e^{2 N^2 / L}$, and recording the $t \le N / K$ compression steps (each costing
+at most $2 N \cdot 2^N \cdot N^{2 N}$) costs at most $e^{17 N^2 / L}$, for a total prefix factor of
+at most $e^{19 N^2 / L}$.
+
+If $B \notin [\frac{9}{20} N / L, \frac{11}{20} N / L]$, then the off-peak gap bounds of
+Section~\ref{subsec:f0} directly force $r^2 \log B \le \log F_0(N) - 20 N^2 / L$. Otherwise
+$B \in [\frac{9}{20} N / L, \frac{11}{20} N / L]$, so $w \in [\frac{2}{5} N / L, \frac{3}{5} N / L]$
+is negligible compared with $\varepsilon N$. Because $|A_{\max}(m)| < (1 - \varepsilon) N$,
+removing any subset of fewer than $\varepsilon N / 2$ elements from $R$ leaves a subset that still
+fails to be multiplicatively independent. Iteratively harvesting internal products in $R$ yields a
+linear family of associative constraints on $R \times R$---covering the large-idempotent,
+self-preserving, and concentrated-versus-spread internal-product regimes---which saves at least
+$20 N^2 / L$ in the logarithm over $\phi(N, B) \le \log F_0(N)$ and yields the following estimate.
+
+\begin{proposition}[Large-complement upper bound; \leandecl{eventually\_card\_largeM\_le\_F0}]
+\label{prop:largem}
+For all sufficiently large $N \in \N$,
+\[
+  \bigl|\{m \in \mathrm{allSemigroups}(N) :
+    D_\varepsilon |A_{\max}(m)| < (D_\varepsilon - 1) N\}\bigr|
+  \le e^{-N^2 / L}\, F_0(N)
+  \le e^{-2 N L}\, F_0(N).
+\]
+\end{proposition}
+
+\section{Small-Complement Stratification and Off-Critical Regimes}\label{sec:smallm}
+
+Assume henceforth that $(D_\varepsilon - 1) N \le D_\varepsilon |A|$, where $A = A_{\max}(m)$ is a
+maximum-cardinality multiplicatively independent subset of $[N]$. Put $B_0 = A \cdot A$
+($m_1 = |B_0| \ge 1$), $B_1 = [N] \setminus (A \cup B_0)$ ($q = |B_1|$), and
+$a = |A| = N - m_1 - q$, so $D_\varepsilon (m_1 + q) \le N$ and $a \ge 0.99 N$. Recall
+$M_{\mathrm{th}} = 2^{150}$, which satisfies $\log M_{\mathrm{th}} = 150 \log 2 > 103$ and
+$800 M_{\mathrm{th}} < 10^{50} = D_\varepsilon$.
+
+\subsection{Maximality of \texorpdfstring{$A$}{A} and the nine-parameter stratification}
+\label{subsec:strat}
+For every $v \in B_1$, the enlarged set $A \cup \{v\}$ is not multiplicatively independent, so at
+least one of the following holds: $m(v, v) \in A \cup \{v\}$, or $m(v, x) \in A \cup \{v\}$ for
+some $x \in A$, or $m(x, v) \in A \cup \{v\}$ for some $x \in A$. Accordingly we define the
+canonical structural subsets (\leandecl{setR1}, \leandecl{setC1}, \leandecl{setB1c},
+\leandecl{setR2p}, \leandecl{setWL}, \leandecl{setWR}, \leandecl{setW2}, \leandecl{setIdL},
+\leandecl{setIdR}, \leandecl{setLowL}, \leandecl{setLowR}, \leandecl{setB1d}, \leandecl{setSL},
+\leandecl{setSR}, \leandecl{setR2s}, \leandecl{setEl}):
+\begin{itemize}
+\item $R_1 := \{v \in B_1 : \exists u \in B_1,\; \exists x \in A,\; m(u, x) = v\}$ ($r_1 = |R_1|$),
+  dually $C_1 := R_1(m^{\mathrm{op}})$ ($c_1 = |C_1|$), and $B_{1c} := B_1 \setminus (R_1 \cup C_1)$.
+\item $R_2' := \{v \in B_{1c} : \exists u_1, u_2 \in B_{1c} \setminus \{v\},\; m(u_1, u_2) = v\}$
+  ($r_2' = |R_2'|$).
+\item $W_L := \{y \in A : \exists u \in B_1,\; \exists x \in A \setminus \{y\},\; m(u, x) = y\}$
+  ($w_L = |W_L|$), dually $W_R := W_L(m^{\mathrm{op}})$ ($w_R = |W_R|$), and
+  $W_2 := \{y \in A \setminus W_L : \exists u_1, u_2 \in B_{1c},\; m(u_1, u_2) = y\}$
+  ($w_2 = |W_2|$).
+\item The \emph{generation parameter} (\leandecl{gParam})
+  $g := r_1 + c_1 + r_2' + w_L + w_R + w_2$, which transforms under reversal by
+  $g(m^{\mathrm{op}}) \le 2 g(m)$ (\leandecl{gParam\_flipOp\_le}).
+\item By definition, every $(u, x) \in B_1 \times A$ satisfies
+  $m(u, x) \in \{x\} \cup B_0 \cup R_1 \cup W_L$ (palette size $p_L := m_1 + r_1 + w_L + 1$),
+  every $(x, u) \in A \times B_1$ satisfies $m(x, u) \in \{x\} \cup B_0 \cup C_1 \cup W_R$
+  (palette size $m_1 + c_1 + w_R + 1$), and every $(u_1, u_2) \in B_{1c} \times B_{1c}$ satisfies
+  $m(u_1, u_2) \in \{u_1, u_2\} \cup B_0 \cup R_1 \cup C_1 \cup R_2' \cup W_L \cup W_2$ (palette
+  size at most $m_1 + g + 2$).
+\item $\mathrm{Id}_L := \{u \in B_{1c} : |\{x \in A : m(u, x) = x\}| \ge \lfloor a / 3 \rfloor\}$,
+  $\mathrm{Low}_L := \{u \in B_{1c} \setminus \mathrm{Id}_L :
+  |\{x \in A : m(u, x) \in R_1 \cup W_L\}| \ge \lfloor a / 3 \rfloor\}$, dually
+  $\mathrm{Id}_R$ and $\mathrm{Low}_R$, and
+  $B_{1d} := B_{1c} \setminus
+  (\mathrm{Id}_L \cup \mathrm{Id}_R \cup \mathrm{Low}_L \cup \mathrm{Low}_R)$, so every
+  $u \in B_{1d}$ has at least $\lfloor a / 3 \rfloor$ entries in $B_0$ along both its $A$-row and
+  its $A$-column.
+\item $S_L := \{x \in A \setminus W_L : \exists u \in B_{1d},\; m(u, x) = x\}$, dually $S_R$,
+  $R_2'' := \{v \in B_{1d} \setminus R_2' : \exists u_2 \in B_{1d} \setminus \{v\},\;
+  m(v, u_2) = v\}$, and
+  $\mathrm{El} := \{v \in B_{1d} \setminus (R_2' \cup R_2'') : \exists u_1 \in B_{1d},\;
+  m(u_1, v) = v\}$.
+\end{itemize}
+
+By maximality of $A$, each $v \in B_{1d} \setminus (R_2' \cup R_2'' \cup \mathrm{El})$ satisfies
+either $m(v, v) \in A$ (hence $m(v, v) \in W_L \cup W_2$, as $m(v, v) = v$ would put
+$v \in \mathrm{El}$), or $m(v, x) = x$ for some $x \in W_L \cup S_L$, or $m(x, v) = x$ for some
+$x \in W_R \cup S_R$. Moreover, if two distinct elements $u_1, u_2 \in B_{1d}$ fix the same
+$x \in S_L$, then $m(m(u_1, u_2), x) = m(u_1, m(u_2, x)) = x$ forces $m(u_1, u_2)$ into the
+controlled boundary ($u_1 \in R_2' \cup R_2''$, $u_2 \in \mathrm{El}$, or a collision with
+$B_0 \cup R_1 \cup C_1 \cup W_L \cup W_2$). Accounting for all cases gives the covering bound
+(\leandecl{card\_remB1\_le\_sum14})
+\begin{equation}\label{eq:sum14}
+  q \le 6 g + |\mathrm{Id}_L| + |\mathrm{Id}_R| + |\mathrm{Low}_L| + |\mathrm{Low}_R|
+    + |R_2''| + |\mathrm{El}| + |S_L| + |S_R|.
+\end{equation}
+
+Next, define the \emph{associative excess parameter} (\leandecl{dParam})
+\begin{equation}\label{eq:dparam}
+  d = d(m, A) := \max(c_L, c_R) - 1 < m_1,
+\end{equation}
+where $c_L = |\{x \mapsto m(x, b) : b \in B_0\}|$ and $c_R = |\{x \mapsto m(b, x) : b \in B_0\}|$
+count the distinct right- and left-action profiles of $B_0$ on $A$. Successively splitting distinct
+profiles produces separating subsets $S_L', S_R' \subseteq A$ of cardinality at most $d$ together
+with representative factorizations $b_i^L = m(y_i^L, z_i^L)$ and $b_i^R = m(y_i^R, z_i^R)$ for
+$0 \le i \le d$, $y_i^\bullet, z_i^\bullet \in A$ (\leandecl{ValidFrame},
+\leandecl{exists\_validFrame}). Conditioning on $m$ along the side frame
+$\mathrm{frameSide}(B_0, \mathrm{fr})$ (\leandecl{frameSide}, at most $2 m_1 (2 d + 1)$ pairs) and
+the border $\mathrm{frameBdr}(A, \mathrm{fr}) = (\mathrm{Bdr}_R \times A) \cup
+(A \times \mathrm{Bdr}_C)$ (\leandecl{frameBdr}, with $|\mathrm{Bdr}_R|, |\mathrm{Bdr}_C| \le
+2 d + 1$) simultaneously recovers $A \times B_0$ and $B_0 \times A$ via
+$m(x, b) = m(x, b_i^L) = m(m(x, y_i^L), z_i^L)$ and restricts every interior entry
+$(x, y) \in (A \setminus \mathrm{Bdr}_R) \times (A \setminus \mathrm{Bdr}_C)$ to a palette of size
+at most $m_1 - d$ inside $B_0$ (\leandecl{ab0\_eq\_and\_cell}), since the values
+$m(s, m(x, y)) = m(m(s, x), y)$ ($s \in S_L'$) and $m(m(x, y), s) = m(x, m(y, s))$ ($s \in S_R'$)
+are fixed by the border. All remaining products in $R_1 \times A$, $A \times C_1$, and
+$B_0 \times B_0$ are then uniquely determined by associativity
+(\leandecl{op\_eq\_of\_smallM\_blocks}). We group small-complement semigroups by their parameter
+$9$-tuple $P(m) := (m_1, q, r_1, c_1, r_2', w_L, w_R, w_2, d) \in \{0, \dots, N\}^9$
+(\leandecl{SmallParams}, \leandecl{paramsOf}), which takes at most $(N + 1)^9$ values
+(\leandecl{card\_smallParams\_image\_le}).
+
+\subsection{Very small cores and off-critical base tuples}\label{subsec:offcrit}
+When $1 \le m_1 < N / L^2$, recording $(A, B_0)$ ($\le 4^N$ choices), $m|_{A \times A}$
+($m_1^{a^2}$ choices), and the remaining $N^2 - a^2$ entries ($N^{N^2 - a^2}$ choices) and applying
+gap~(2) of Section~\ref{subsec:f0} gives total log-count at most
+$\log F_0(N) - \frac{4}{5} N^2 \log L + O(N^2) \le \log F_0(N) - 2 N L$
+(\leandecl{card\_verySmall\_m1\_le}).
+
+Call a $9$-tuple $P$ a \emph{base tuple} (\leandecl{IsBaseTuple}) if at least one of the following
+holds:
+\[
+  m_1 < \frac{9}{20}\,\frac{N}{L}, \quad
+  m_1 > \frac{11}{20}\,\frac{N}{L}, \quad
+  q = 0, \quad
+  q \le 168 g, \quad
+  m_1 < 2 M_{\mathrm{th}} g, \quad\text{or}\quad
+  q \le 56 d.
+\]
+On each base fiber (\leandecl{fiber\_base\_le}), extracting independent subsets
+$Z_p \subseteq R_2'$ of cardinality $k_p = \lceil r_2' / 5 \rceil$ (via
+\leandecl{exists\_indep\_two\_ceil}), $Z_R \subseteq A$ of cardinality
+$f_L = \max(\lceil w_L / 3 \rceil, w_2)$ (via \leandecl{exists\_indep\_one\_ceil} or direct
+selection from $W_2$), and $Z_C \subseteq W_R$ of cardinality $f_R = \lceil w_R / 3 \rceil$ lets us
+omit $r_1 + c_1 + k_p$ rows and columns of $B_1 \times A$ and $A \times B_1$, omit
+$(f_L - \mathrm{bd})(a - \mathrm{bd} - f_R) + (a - \mathrm{bd})(f_R - \mathrm{bd})$ cells of
+$A \times A$ (with $\mathrm{bd} = 2 d + 1$), and restrict the remaining
+$(a - \mathrm{bd} - f_L)(a - \mathrm{bd} - f_R)$ interior cells to palettes of size $m_1 - d$. For
+every base tuple with $m_1 \ge N / L^2$ outside the peak-and-moderate-$q$ box
+$\frac{9}{20} N / L \le m_1 \le \frac{11}{20} N / L \wedge q \le 120 L$, the off-peak gaps (when
+$m_1 \notin [\frac{9}{20} N / L, \frac{11}{20} N / L]$) and the associative savings from
+$g > \frac{120}{168} L$, $g > m_1 / (2 M_{\mathrm{th}})$, or $d > \frac{120}{56} L$ (when
+$q > 120 L$) yield $\log |S_P| \le \log F_0(N) - 3 N L$ (\leandecl{log\_base\_tuple\_le}).
+
+\section{Constant-Action Structure, Tight Peak Bounds, and Theorem~\ref{thm:krs}}\label{sec:peak}
+
+\subsection{Constant-action lemma for \texorpdfstring{$d = 0$}{d = 0} and the pure-core case
+\texorpdfstring{$q = 0$}{q = 0}}\label{subsec:d0}
+
+\begin{lemma}[Constant action at $d = 0$; \leandecl{dParam\_zero\_action}]\label{lem:d0-action}
+Let $m$ be an associative binary operation on $[N]$, let $A \subseteq [N]$ be nonempty with
+$d(m, A) = 0$, and set $B_0 = A \cdot A$ (with no restriction on
+$q = |[N] \setminus (A \cup B_0)|$). There exists $z_* \in [N]$ such that:
+\begin{enumerate}
+\item $m(x, b) = z_*$ and $m(b, x) = z_*$ for all $x \in A$ and $b \in B_0$;
+\item $m(b_1, b_2) = m(u, z_*)$ for all $b_1, b_2 \in B_0$ and every $u \in A$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Choose $x_0 \in A$ and put $b_0 := m(x_0, x_0) \in B_0$ and $z_* := m(b_0, x_0)$. Because
+$d(m, A) = 0$, both the right- and left-action profile sets of $B_0$ on $A$ are singletons, so
+$m(v, b) = m(v, b_0)$ and $m(b, v) = m(b_0, v)$ for all $v \in A$ and $b \in B_0$. For any
+$x \in A$ and $b \in B_0$, since $m(x, x_0) \in B_0$ and $m(x_0, x) \in B_0$, associativity gives
+\begin{align*}
+  m(x, b) &= m(x, b_0) = m(x, m(x_0, x_0)) = m(m(x, x_0), x_0) = m(b_0, x_0) = z_*, \\
+  m(b, x) &= m(b_0, x) = m(m(x_0, x_0), x) = m(x_0, m(x_0, x)) = m(x_0, b_0) = z_*,
+\end{align*}
+the last step applying the first identity at $(x_0, b_0)$. Next, for every $v \in A$,
+$m(v, z_*) = m(v, m(b_0, x_0)) = m(m(v, b_0), x_0) = m(z_*, x_0)$, which does not depend on
+$v \in A$. Finally, given $b_1, b_2 \in B_0$ and $u \in A$, write $b_1 = m(x, y)$ with
+$x, y \in A$; then $m(b_1, b_2) = m(x, m(y, b_2)) = m(x, z_*) = m(z_*, x_0) = m(u, z_*)$.
+\end{proof}
+
+\begin{proposition}[Pure-core non-$3$-nilpotent bound; \leandecl{card\_peak\_q\_zero\_nonNil3\_le}]
+\label{prop:qzero}
+For all sufficiently large $N$ and every parameter tuple $P$ with
+$\frac{9}{20} N / L \le m_1 \le \frac{11}{20} N / L$ and $q = 0$, the set $S_P$ of non-$3$-nilpotent
+semigroups $m \in \mathcal{N}(N)$ with $P(m) = P$ satisfies
+\[
+  |S_P| \le e^{-(3/2) N L}\, F_0(N).
+\]
+\end{proposition}
+
+\begin{proof}
+Because $q = 0$, we have $[N] = A \sqcup B_0$, so specifying $B_0$ ($\binom{N}{m_1} \le
+e^{N / 1000}$ choices) determines $A = B_0^c$ of size $a = N - m_1 \ge 0.99 N$.
+
+If $d = 0$, let $z_*$ be given by Lemma~\ref{lem:d0-action} and pick $x_0 \in A$. Were
+$z_* \in B_0$, we would have $m(x_0, z_*) = z_*$ by Lemma~\ref{lem:d0-action}(1), hence
+$m(b_1, b_2) = z_*$ for all $b_1, b_2 \in B_0$ by Lemma~\ref{lem:d0-action}(2); since every product
+$m(u, v)$ ($u, v \in A \cup B_0$) then lies in $B_0$ (as $z_* \in B_0$) and every product
+$m(b, w)$ ($b \in B_0$, $w \in A \cup B_0$) equals $z_*$, it would follow that
+$m(m(u, v), w) = z_*$ for all $u, v, w \in [N]$, contradicting $\neg \mathrm{Nil3}(m)$. Hence
+$z_* \in A$. Put $b_* := m(x_0, z_*) \in B_0$ and $b_0 := m(x_0, x_0) \in B_0$. By
+Lemma~\ref{lem:d0-action}(2), $m(v, z_*) = b_*$ for all $v \in A$ and $m(b_1, b_2) = b_*$ for all
+$b_1, b_2 \in B_0$; furthermore, for every $v \in A$,
+\[
+  m(z_*, v) = m(m(x_0, b_0), v) = m(x_0, m(b_0, v)) = m(x_0, z_*) = b_*.
+\]
+Thus $m$ is uniquely determined by $(B_0, z_*, b_*)$ (at most $\binom{N}{m_1} N^2$ choices) and the
+restricted table $m|_{(A \setminus \{z_*\})^2} : (A \setminus \{z_*\})^2 \to B_0$ ($m_1^{(a - 1)^2}$
+choices). Since $(a^2 - (a - 1)^2) \log m_1 = (2 a - 1) \log m_1 \ge 1.7 N L$ and
+$a^2 \log m_1 = \phi(N, m_1) \le \log F_0(N)$, we obtain $|S_P| \le e^{-(3/2) N L} F_0(N)$.
+
+If $d \ge 1$, recording $B_0$ ($\binom{N}{m_1}$ choices), the separating sets $S_L', S_R'$ of size
+at most $d$ ($\le 4 N^{2 d}$ choices by \leandecl{card\_image\_card\_le\_le}), the $6(d + 1)$ frame
+representatives ($N^{6 d + 6}$ choices), the side frame ($N^{2 m_1 (2 d + 1)}$ choices), the border
+into $B_0$, and the $(a - 2 d - 1)^2 \ge 0.96 N^2$ interior cells into palettes of size at most
+$m_1 - d$ gives
+\[
+  \log |S_P|
+  \le \phi(N, m_1) + O(d N) - 0.96 N^2 \cdot \frac{d}{m_1}
+  \le \log F_0(N) + 0.1 d N L - 1.7 d N L
+  \le \log F_0(N) - \frac{3}{2}\, N L,
+\]
+using $\log(m_1 - d) \le \log m_1 - d / m_1$ and $m_1 \le \frac{11}{20} N / L$.
+\end{proof}
+
+\subsection{Enriched tight fiber reduction}\label{subsec:tight}
+For any parameter tuple $P$ with $q \ge 1$, define the tight prefix multiplier
+(\leandecl{commonMulTight})
+\begin{equation}\label{eq:ctight}
+\begin{aligned}
+  C_{\mathrm{tight}}(N, P)
+  &:= \binom{N}{m_1}\,
+      N^{q + w_L + w_R + w_2 + 2(r_1 + c_1) + 2 q m_1 + 2 q (r_1 + c_1)}\,
+      2^{3 q}\, D(N, P) \\
+  &\qquad \times (m_1 + g + 2)^{q^2}\, (m_1 + c_1 + w_R + 1)^{(q - c_1) a},
+\end{aligned}
+\end{equation}
+where $D(N, P) := N^2$ if $d = 0$ and $D(N, P) := 4 N^{8 d + 6 + 2 m_1 (2 d + 1)}$ if $d \ge 1$.
+This accounts for: (i) $(B_0, B_1, W_L, W_R, W_2)$ in at most
+$\binom{N}{m_1} N^{q + w_L + w_R + w_2}$ ways, determining $A = (B_0 \cup B_1)^c$; (ii) the three
+subsets $(R_1, C_1, R_2')$ of $B_1$ in at most $2^{3 q}$ ways; (iii) the Stage-2 frame, costing
+only $N^2$ when $d = 0$---choosing a canonical $x_0 \in A$ and recording
+$(m(x_0, x_0), z_*) \in [N]^2$ yields a valid frame whose entire side frame equals $z_*$
+(\leandecl{validFrame\_of\_dParam\_zero})---and at most $4 N^{8 d + 6 + 2 m_1 (2 d + 1)}$ when
+$d \ge 1$; (iv) canonical generation witnesses $v = m(u_v^R, x_v^R)$ ($v \in R_1$) and
+$v = m(x_v^C, u_v^C)$ ($v \in C_1$) in at most $N^{2(r_1 + c_1)}$ ways, pinning down the witness
+sets $X_R = \{x_v^R : v \in R_1\} \subseteq A$ ($|X_R| \le r_1$) and
+$X_C = \{x_v^C : v \in C_1\} \subseteq A$ ($|X_C| \le c_1$); and (v) the blocks $B_1 \times B_0$,
+$B_0 \times B_1$, $(B_1 \times B_1) \setminus (B_{1c} \times B_{1c})$, $B_{1c} \times B_{1c}$, and
+$A \times (B_1 \setminus C_1)$. For \emph{every} weight $w : ([N]^2 \to [N]) \to \N$
+(\leandecl{sum\_le\_commonMulTight\_mul}), bounding $\sum_{m \in F} w(m) \le M$ on each resulting
+enriched tight fiber (\leandecl{IsTightFiber}) implies
+$\sum_{m \in S} w(m) \le C_{\mathrm{tight}}(N, P)\, M$.
+
+For peak cores $\frac{9}{20} N / L \le m_1 \le \frac{11}{20} N / L$, applying
+$\log(m_1 + x) \le \log m_1 + x / m_1$ and assembling $(q^2 + 2 q a + a^2) \log m_1 =
+\phi(N, m_1) \le \log F_0(N)$ yields the master baseline (\leandecl{log\_tight\_common\_le})
+\begin{equation}\label{eq:log-tight}
+\begin{aligned}
+  \log\bigl(C_{\mathrm{tight}}(N, P)\, p_L^{(q - r_1) a}\, m_1^{a^2}\bigr)
+  &\le \log F_0(N) + \frac{N}{1000} + \frac{11}{10}\, q N \\
+  &\qquad + (20 q + 3 g + 10 q g) L + \delta_d - (r_1 + c_1) a \log m_1,
+\end{aligned}
+\end{equation}
+where $\delta_d = 2 L$ if $d = 0$ and $\delta_d = 3.32 d N$ if $d \ge 1$. Notice that the dominant
+positive excess $\frac{11}{10} q N$ comes from the $2 q m_1 \log N \le 2 q \cdot \frac{11}{20} N$
+cost of $B_1 \times B_0$ and $B_0 \times B_1$.
+
+\subsection{Uniform decay on peak branches and peak small-\texorpdfstring{$q$}{q} base tuples}
+\label{subsec:branches}
+We control all remaining $q \ge 1$ peak tuples in two complementary propositions:
+
+\subsubsection*{1. Peak non-base branches (\leandecl{card\_peak\_branch\_tuple\_le})}
+If $P$ is not a base tuple, then $q \ge 1$, $168 g < q$, $2 M_{\mathrm{th}} g \le m_1$, and
+$56 d < q$. By \eqref{eq:sum14} and $g(m^{\mathrm{op}}) \le 2 g(m)$, either $m$ or $m^{\mathrm{op}}$
+satisfies \leandecl{IsPeakBranch}: $84 g < q$, $M_{\mathrm{th}} g \le m_1$, $56 d < q$, and one of
+six branch conditions $(F_1)$--$(F_6)$ holds with threshold $k = \lceil q / 14 \rceil \ge q / 14$.
+Here $3.32 d N \le (3.32 / 56) q N < 0.06 q N$ and all remaining lower-order terms are below
+$0.01 q N$, so the baseline in \eqref{eq:log-tight} is at most $\log F_0(N) + 1.17 q N$ for all
+$1 \le q \le N / D_\varepsilon$ (\leandecl{log\_tight\_branch\_base\_le}):
+\begin{itemize}
+\item In branches $(F_1)$ ($|\mathrm{Id}_L| \ge k$, \leandecl{fiber\_idL\_le}), $(F_3)$
+  ($|R_2''| \ge k$, \leandecl{fiber\_r2s\_le}, selecting a $\lceil k / 3 \rceil$-element
+  independent subset of $R_2''$), $(F_4)$ ($|\mathrm{El}| \ge k$ with
+  $|\{b \in B_0 : m(u, b) = b\}| \le m_1 / M_{\mathrm{th}}$ for all $u \in B_{1d}$,
+  \leandecl{fiber\_el\_le}), and $(F_5)$ ($|S_L| \ge k$ under the same fixed-point cap,
+  \leandecl{fiber\_sL\_le}), the subset factor is at most $2^q N^{2 k}$ while the row or
+  associative compression saves more than $3.5 q N$ (or $\Theta(q N L)$).
+\item In branch $(F_2)$ ($|\mathrm{Low}_L| \ge k$, \leandecl{fiber\_lowL\_le}), on $k$ rows of
+  $B_1 \times A$ at least $\lfloor a / 3 \rfloor \ge 0.32 N$ entries fall in
+  $\{x\} \cup R_1 \cup W_L$ of size $r_1 + w_L + 1 \le 2 m_1 / M_{\mathrm{th}}$. Since
+  $M_{\mathrm{th}} = 2^{150}$ gives $\log(2 / M_{\mathrm{th}}) \le -102$, each such row contributes
+  at most $a \log 2 - 102 \lfloor a / 3 \rfloor \le (0.7 - 32.64) N = -31.94 N$, saving
+  $\frac{31.94}{14} q N > 2.28 q N$ and leaving net exponent at most
+  $1.17 q N + 0.01 q N - 2.28 q N = -1.10 q N$.
+\item In branch $(F_6)$ (some $u_* \in B_{1d}$ satisfies
+  $|\{b \in B_0 : m(u_*, b) = b\}| > m_1 / M_{\mathrm{th}}$, \leandecl{fiber\_ustar\_le}), for each
+  of the at least $\lfloor a / 3 \rfloor - \mathrm{bd}$ elements $x \in A \setminus \mathrm{Bdr}_R$
+  with $m(u_*, x) \in B_0$ and each $y \in A \setminus \mathrm{Bdr}_C$, the identity
+  $m(u_*, m(x, y)) = m(m(u_*, x), y)$ (whose right-hand side is already fixed by $B_0 \times A$,
+  and typically does not fix $m(x, y)$) compresses the $(x, y)$ palette and saves at least
+  $\frac{3}{20} N^2 / M_{\mathrm{th}} \ge 2.26 q N$, since $q \le N / D_\varepsilon$ and
+  $800 M_{\mathrm{th}} \le D_\varepsilon$.
+\end{itemize}
+Summing over the six branches (and reversal) gives $|S_P| \le e^{-(21/20) q N} F_0(N)$ for every
+$1 \le q \le N / D_\varepsilon$---yielding both $|S_P| \le e^{-(21/20) N} F_0(N)$ for all $q \ge 1$
+and $|S_P| \le e^{-2 N L} F_0(N)$ for all $q > 2 L$.
+
+\subsubsection*{2. Peak small-$q$ tuples with $g + d \ge 1$ (\leandecl{fiber\_base\_tight\_le},
+\leandecl{card\_peak\_smallq\_gd\_le})}
+For $1 \le q \le 120 L$ and $g + d \ge 1$, we sharpen \leandecl{fiber\_base\_le} by bounding the
+subset choices $(Z_p, Z_R, Z_C)$ by $N^{k_p + f_L + f_R}$ and setting $\mathrm{bd} = 0$ when
+$d = 0$, where $A \times B_0$ and $B_0 \times A$ are already constantly equal to $z_*$ by
+Lemma~\ref{lem:d0-action}, eliminating the border cost so that even $(g, d) = (1, 0)$ saves at
+least $\frac{1}{6} N L$. Across all regimes ($d = 0$; $d \ge 1$ with $g \le 45 d$; $d \ge 1$ with
+$g > 45 d$; and $f_L > N / 20$ or $f_R > N / 20$), this proves
+\begin{equation}\label{eq:gd-bound}
+  |S_P| \le \exp\biggl(1.12 q N - \biggl(\frac{g}{80} + d\biggr) N L\biggr)\, F_0(N).
+\end{equation}
+Three consequences follow simultaneously from \eqref{eq:gd-bound}:
+\begin{enumerate}
+\item[(a)] For every peak base tuple with $1 \le q \le 2 L$, at least one of $g, d$ is positive, so
+  $(\frac{g}{80} + d) L \ge \frac{L}{80} \ge 1.12 q + \frac{21}{20}$ and
+  $|S_P| \le e^{-(21/20) N} F_0(N)$.
+\item[(b)] For every peak base tuple with $2 L < q \le 120 L$: if $q \le 168 g$ then
+  $g > 2 L / 168$ and $\frac{g}{80} L \ge 1.12 q + 2 L$; if $m_1 < 2 M_{\mathrm{th}} g$ then
+  $g \gg N / L$ and $\frac{g}{80} L \ge 1.12 q + 2 L$; and if $q \le 56 d$ then $d > 2 L / 56$ and
+  $d L \ge 1.12 q + 2 L$. Thus $|S_P| \le e^{-2 N L} F_0(N)$ in all three cases.
+\item[(c)] For \emph{every} peak tuple (base or non-base) with $1 \le q \le 2 L$ and either
+  $g \ge 500$ or $d \ge 10$, we have $\frac{g}{80} + d \ge 6$ and therefore
+  $1.12 q N - (\frac{g}{80} + d) N L \le (2.24 - 6) N L < -3 N L$, giving
+  $|S_P| \le e^{-3 N L} F_0(N)$.
+\end{enumerate}
+
+Summing Propositions~\ref{prop:largem} and~\ref{prop:qzero}, the off-critical bounds of
+Section~\ref{subsec:offcrit}, and cases 1--2 above over the at most $(N + 1)^9$ parameter tuples
+proves the global two-regime decomposition (\leandecl{eventually\_card\_nonNil3\_split}): for all
+sufficiently large $N$,
+\begin{equation}\label{eq:nonNil3-split}
+  |\mathcal{N}(N) \setminus \mathcal{C}(N)| \le e^{-(5/4) N L}\, F_0(N),
+  \qquad
+  |\mathcal{C}(N)| \le e^{-N}\, F_0(N).
+\end{equation}
+
+\begin{proof}[Proof of Theorem~\ref{thm:krs}]
+By \eqref{eq:nonNil3-split} and $F_0(n) \le L_3(n)$ for $n \ge 2$ (\leandecl{F0\_le\_labelledNil3}),
+for all sufficiently large $n$ we have
+\[
+  L(n) - L_3(n) = |\mathcal{N}(n)|
+  \le \bigl(e^{-(5/4) n \log n} + e^{-n}\bigr) F_0(n)
+  \le 2 e^{-n}\, F_0(n)
+  \le e^{-4 n / 5}\, L_3(n),
+\]
+establishing \leandecl{eventually\_labelledNonNil3\_div\_le}. Since
+$1 / (1 + e^{-4 n / 5}) \le L_3(n) / L(n) \le 1$ and $e^{-4 n / 5} \to 0$, squeezing yields
+$L_3(n) / L(n) \to 1$ (\leandecl{labelledNil3\_tendsto\_one}).
+\end{proof}
+
+\section{Orbit-Stabilizer, Automorphism Rigidity, and Main Proofs}\label{sec:aut}
+
+For any isomorphism-invariant predicate $P$ on binary operations on $[n]$, define the automorphism
+set $\mathrm{Aut}(m) := \{\sigma \in \mathrm{Sym}(n) : \forall a, b \in [n],\;
+\sigma(m(a, b)) = m(\sigma(a), \sigma(b))\}$ (\leandecl{autSet}). Partitioning $\mathrm{Sym}(n)$
+into cosets of $\mathrm{Aut}(m_0)$ along the transitive action on each isomorphism class $[m_0]$
+gives the orbit-stabilizer identity (\leandecl{classes\_mul\_factorial\_eq\_sum\_aut})
+\begin{equation}\label{eq:os}
+  \mathrm{classes}(n, P) \cdot n! = \sum_{m : P(m)} |\mathrm{Aut}(m)|.
+\end{equation}
+Since $\mathrm{id} \in \mathrm{Aut}(m)$, setting $P = \mathrm{Nil3}$ yields
+$F_0(n) \le L_3(n) \le S_3(n) \cdot n!$ for $n \ge 2$
+(\leandecl{F0\_le\_classesNil3\_mul\_factorial}), while decomposing $\mathrm{Assoc}$ into the
+disjoint isomorphism-invariant predicates $\mathrm{Nil3}$ and
+$\mathrm{Assoc} \wedge \neg \mathrm{Nil3}$ yields $S(n) = S_3(n) +
+\mathrm{classes}(n, \mathrm{Assoc} \wedge \neg \mathrm{Nil3})$ (\leandecl{classes\_assoc\_eq\_add}).
+
+For each semigroup $m$ on $[N]$ and each $\sigma \in \mathrm{Aut}(m)$, define the moved-generator
+subset $M(m, \sigma) := \{x \in A_{\max}(m) : \sigma(x) \ne x\}$ (\leandecl{movedA}).
+
+\begin{lemma}[Tier-1 small-support automorphism bound; \leandecl{card\_autSmall\_le}]
+\label{lem:tier1}
+For every $N \ge 1$ and every binary operation $m$ on $[N]$ with core size
+$m_1 = |B_0(m, A_{\max}(m))|$ and residual size $q = |B_1(m, A_{\max}(m))|$,
+\[
+  \bigl|\{\sigma \in \mathrm{Aut}(m) : |M(m, \sigma)| \le 600\}\bigr|
+  \le 601 \cdot N^{1200 + m_1 + q}.
+\]
+\end{lemma}
+
+\begin{proof}
+Partition $\{\sigma \in \mathrm{Aut}(m) : |M(m, \sigma)| \le 600\}$ by
+$t = |M(m, \sigma)| \in \{0, 1, \dots, 600\}$. For fixed $t$, there are at most
+$\binom{N}{t} \le N^t$ choices for the subset $M = M(m, \sigma) \subseteq [N]$. Once $M$ is fixed,
+the union $D := M \cup B_0 \cup B_1$ satisfies $|D| \le t + m_1 + q$, and every $v \in [N] \setminus
+D$ lies in $A_{\max}(m) \setminus M$ and therefore obeys $\sigma(v) = v$. Hence the restriction map
+$\sigma \mapsto \sigma|_D$ is injective on automorphisms with $M(m, \sigma) = M$, giving at most
+$N^{|D|} \le N^{t + m_1 + q}$ choices per $M$. Multiplying and summing over the $601$ values of $t$
+(using $N^{2 t + m_1 + q} \le N^{1200 + m_1 + q}$ since $N \ge 1$ and $t \le 600$) gives the bound.
+\end{proof}
+
+\begin{lemma}[Tier-2 large-support automorphism rigidity; \leandecl{sum\_autLarge\_fiber\_le}]
+\label{lem:tier2}
+Let $F$ be an enriched tight fiber (\leandecl{IsTightFiber}) associated with a parameter tuple $P$
+satisfying $m_1 \ge 1$, $g < 500$, $d < 10$, and $a = N - m_1 - q \ge 1000$, and write
+$p_L = m_1 + r_1 + w_L + 1$. Then
+\begin{equation}\label{eq:tier2}
+  \sum_{m \in F} \bigl|\{\sigma \in \mathrm{Aut}(m) : |M(m, \sigma)| > 600\}\bigr|
+  \le N! \cdot N^{10} \cdot p_L^{(q - r_1) a} \cdot m_1^{a^2 - 10(a - 530)}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Along the fiber $F$, the partition $[N] = A \sqcup B_0 \sqcup B_1$ ($A = A_{\max}(m)$), the valid
+Stage-2 frame $\mathrm{fr} = (S_L', S_R', y^L, z^L, b^L, y^R, z^R, b^R)$, the generation-witness
+subsets $X_R, X_C \subseteq A$ ($|X_R| \le r_1$, $|X_C| \le c_1$), and (when $d = 0$) the
+constant-action element $z_*$ are all common to every $m \in F$. Define the fixed row- and
+column-guard sets
+\[
+  G_R := X_R \cup \mathrm{Bdr}_R(\mathrm{fr}) \cup \{y_i^R : 0 \le i \le d\},
+  \qquad
+  G_C := X_C \cup \mathrm{Bdr}_C(\mathrm{fr}).
+\]
+Because $r_1, c_1 \le g \le 499$ and $d \le 9$, we have
+$|G_R| \le r_1 + (2 d + 1) + (d + 1) \le 499 + 19 + 10 = 528 \le 532$ and
+$|G_C| \le c_1 + (2 d + 1) \le 499 + 19 = 518 \le 530$. For any $m \in F$ and
+$\sigma \in \mathrm{Aut}(m)$ with $|M(m, \sigma)| > 600$, the unguarded moved subset
+$M' := M(m, \sigma) \setminus G_R \subseteq A \setminus G_R$ has cardinality at least
+$601 - 532 = 69 \ge 30$ and satisfies $\sigma(x) \ne x$ for all $x \in M'$. Applying
+\leandecl{exists\_indep\_one\_ceil} (and passing to a $10$-element subset) produces
+$T \subseteq A \setminus G_R$ with $|T| = 10$ and $\sigma(x) \notin T$ for every $x \in T$. There
+are $N!$ choices for $\sigma \in \mathrm{Sym}(N)$ and at most
+$\binom{|A \setminus G_R|}{10} \le N^{10}$ choices for $T$.
+
+Fix $\sigma \in \mathrm{Sym}(N)$ and $T \subseteq A \setminus G_R$ with $|T| = 10$ and
+$\sigma(x) \notin T$ for all $x \in T$. Write $F_\sigma := \{m \in F : \sigma \in \mathrm{Aut}(m)\}$
+and define the omitted rectangle $\Omega := T \times (A \setminus G_C) \subseteq A \times A$, which
+has cardinality $10 |A \setminus G_C| \ge 10(a - 530)$. Condition on the two restricted tables
+$m|_{(B_1 \setminus R_1) \times A}$ (at most $p_L^{(q - r_1) a}$ possibilities) and
+$m|_{(A \times A) \setminus \Omega}$ (at most $m_1^{a^2 - 10(a - 530)}$ possibilities, since
+$A \cdot A = B_0$). To prove $|F_\sigma| \le p_L^{(q - r_1) a} m_1^{a^2 - 10(a - 530)}$ and hence
+\eqref{eq:tier2}, it suffices to show that any $m_1', m_2' \in F_\sigma$ with identical conditioned
+restrictions coincide on all of $[N] \times [N]$:
+\begin{enumerate}
+\item By definition of \leandecl{IsTightFiber} and the conditioning, $m_1' = m_2'$ on
+  $B_1 \times B_0$, $B_0 \times B_1$, $B_1 \times B_1$, $A \times (B_1 \setminus C_1)$,
+  $\mathrm{frameSide}(B_0, \mathrm{fr})$, $(B_1 \setminus R_1) \times A$, and
+  $(A \times A) \setminus \Omega$.
+\item Since $T \cap \mathrm{Bdr}_R(\mathrm{fr}) = \emptyset$ and
+  $(A \setminus G_C) \cap \mathrm{Bdr}_C(\mathrm{fr}) = \emptyset$, the border
+  $\mathrm{frameBdr}(A, \mathrm{fr})$ is disjoint from $\Omega$. Hence $m_1' = m_2'$ on
+  $\mathrm{frameBdr}(A, \mathrm{fr})$ and $\mathrm{frameSide}(B_0, \mathrm{fr})$, so
+  \leandecl{ab0\_eq\_and\_cell} gives $m_1' = m_2'$ on $A \times B_0$ and $B_0 \times A$.
+\item For $u \in R_1$ and $v \in A$, the fixed witness $(w, z) \in B_1 \times X_R$ satisfies
+  $u = m_1'(w, z) = m_2'(w, z)$. Because $z \in X_R \subseteq G_R$, we have $z \notin T$, so
+  $(z, v) \notin \Omega$ and $m_1'(z, v) = m_2'(z, v) \in B_0$; by associativity and step~(1) on
+  $B_1 \times B_0$, $m_1'(u, v) = m_1'(w, m_1'(z, v)) = m_2'(w, m_2'(z, v)) = m_2'(u, v)$. Thus
+  $m_1' = m_2'$ on $B_1 \times A$.
+\item Symmetrically, for $v \in A$ and $u \in C_1$, the witness $(z, w) \in X_C \times B_1$ obeys
+  $z \in G_C$, so $(v, z) \notin \Omega$ and $m_1'(v, z) = m_2'(v, z) \in B_0$, giving
+  $m_1'(v, u) = m_2'(v, u)$ via $B_0 \times B_1$. Combining steps~(1), (2), and~(4), for every
+  $u \in A \setminus T$ and \emph{every} $t \in [N]$ (whether $t \in A$, $t \in B_0$, or
+  $t \in B_1$), we have $m_1'(u, t) = m_2'(u, t)$---using only $(u, t) \notin \Omega$ when
+  $t \in A$, since $u \notin T$.
+\item For $(b_1, b_2) \in B_0 \times B_0$: if $d = 0$, choose any $u_0 \in A \setminus T$ (which is
+  nonempty as $a \ge 1000 > 10$); Lemma~\ref{lem:d0-action}(2) and step~(4) give
+  $m_1'(b_1, b_2) = m_1'(u_0, z_*) = m_2'(u_0, z_*) = m_2'(b_1, b_2)$. If $d \ge 1$, pick
+  $0 \le i \le d$ such that $m_1'(b_1, s) = m_1'(b_i^R, s)$ for all $s \in S_R'$; by step~(2) the
+  same equality holds for $m_2'$, so writing $b_2 \in A \cdot A$ and associating yields
+  $m_r'(b_1, b_2) = m_r'(b_i^R, b_2) = m_r'(y_i^R, m_r'(z_i^R, b_2))$ for $r \in \{1, 2\}$. By
+  step~(2), $m_1'(z_i^R, b_2) = m_2'(z_i^R, b_2)$, and because $y_i^R \in G_R$ implies
+  $y_i^R \notin T$, step~(4) gives $m_1'(b_1, b_2) = m_2'(b_1, b_2)$.
+\item Steps~(1)--(5) establish $m_1'(u, v) = m_2'(u, v)$ for all $u, v \in [N]$ with $u \notin T$.
+  Finally, for $u \in T$ and any $v \in [N]$, we have $\sigma(u) \notin T$, so
+  \[
+    \sigma(m_1'(u, v))
+    = m_1'(\sigma(u), \sigma(v))
+    = m_2'(\sigma(u), \sigma(v))
+    = \sigma(m_2'(u, v)),
+  \]
+  and injectivity of $\sigma$ yields $m_1'(u, v) = m_2'(u, v)$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main} and Corollary~\ref{cor:variants}]
+We begin by proving the weighted estimate \eqref{eq:weighted-goal}
+(formalized as \leandecl{eventually\_sum\_aut\_nonNil3\_le}), splitting
+$\sum_{m \in \mathcal{N}(N)} |\mathrm{Aut}(m)|$ into three parts for sufficiently large $N$:
+\begin{enumerate}
+\item \emph{Outside the critical window ($m \in \mathcal{N}(N) \setminus \mathcal{C}(N)$).} Using
+  $|\mathrm{Aut}(m)| \le N! \le N^N = e^{N L}$ and the first inequality of \eqref{eq:nonNil3-split},
+  \[
+    \sum_{m \in \mathcal{N}(N) \setminus \mathcal{C}(N)} |\mathrm{Aut}(m)|
+    \le e^{-(5/4) N L}\, F_0(N) \cdot e^{N L}
+    = e^{-(1/4) N L}\, F_0(N)
+    \le e^{-N}\, F_0(N).
+  \]
+\item \emph{Critical window, Tier~1 ($m \in \mathcal{C}(N)$, $|M(m, \sigma)| \le 600$).} Every
+  $m \in \mathcal{C}(N)$ satisfies $m_1 \le \frac{11}{20} N / L$ and $q \le 2 L$, so
+  Lemma~\ref{lem:tier1} yields
+  $|\mathrm{Aut}_{\le 600}(m)| \le 601 \cdot N^{1200 + m_1 + q} \le
+  \exp(\frac{11}{20} N + (1201 + 2 L) L) \le e^{0.56 N}$. Multiplying by the second inequality of
+  \eqref{eq:nonNil3-split} gives
+  \[
+    \sum_{m \in \mathcal{C}(N)} |\mathrm{Aut}_{\le 600}(m)|
+    \le e^{0.56 N} \cdot e^{-N}\, F_0(N)
+    = e^{-0.44 N}\, F_0(N)
+    \le e^{-2 N / 5}\, F_0(N).
+  \]
+\item \emph{Critical window, Tier~2 ($m \in \mathcal{C}(N)$, $|M(m, \sigma)| > 600$).} Stratify by
+  the parameter $9$-tuple $P$ (with $\frac{9}{20} N / L \le m_1 \le \frac{11}{20} N / L$ and
+  $1 \le q \le 2 L$). If $g \ge 500$ or $d \ge 10$, consequence~(c) of \eqref{eq:gd-bound} gives
+  $\sum_{m \in S_P} |\mathrm{Aut}_{> 600}(m)| \le |S_P| \cdot N! \le e^{-3 N L} F_0(N) \cdot e^{N L}
+  = e^{-2 N L} F_0(N)$. If $g < 500$ and $d < 10$, combining \leandecl{sum\_le\_commonMulTight\_mul},
+  \eqref{eq:log-tight}, and Lemma~\ref{lem:tier2} (noting $10(a - 530) \log m_1 \ge
+  9.8 N \cdot 0.95 L = 9.31 N L > 9 N L$, while $\frac{11}{10} q N + \delta_d +
+  (20 q + 3 g + 10 q g + 10) L + \frac{N}{1000} \le 2.5 N L$ and $\log(N!) \le N L$) yields
+  \[
+    \log \sum_{m \in S_P} |\mathrm{Aut}_{> 600}(m)|
+    \le \log F_0(N) + 2.5 N L + N L - 9 N L
+    < \log F_0(N) - 2 N L.
+  \]
+  Summing over at most $(N + 1)^9 \le e^{N L}$ tuples contributes at most
+  $e^{-N L} F_0(N) \le e^{-N} F_0(N)$.
+\end{enumerate}
+Summing the three contributions gives $\sum_{m \in \mathcal{N}(N)} |\mathrm{Aut}(m)| \le
+(2 e^{-N} + e^{-2 N / 5}) F_0(N) \le e^{-N / 3} F_0(N)$ for all sufficiently large $N$. By
+\eqref{eq:os}, \leandecl{classes\_assoc\_eq\_add}, and $F_0(N) \le S_3(N) \cdot N!$, dividing by
+$S_3(N) \cdot N! > 0$ yields $(S(N) - S_3(N)) / S_3(N) \le e^{-N / 3}$
+(\leandecl{eventually\_classesNonNil3\_div\_le}), whence $1 / (1 + e^{-N / 3}) \le S_3(N) / S(N)
+\le 1$ and $S_3(N) / S(N) \to 1$ (\leandecl{mathoverflow\_357489}).
+
+For Corollary~\ref{cor:variants}: first, for each $n \ge 1$, an operation satisfies
+$\mathrm{Nil3}(m) \wedge \neg \mathrm{StrictNil3}(m)$ if and only if it is a null semigroup
+($\exists z \in [n]$, $\forall a, b \in [n]$, $m(a, b) = z$), and any two null semigroups on $[n]$
+are isomorphic via a transposition exchanging their zeros. Hence
+$S_3(n) = \mathrm{classes}(n, \mathrm{StrictNil3}) + 1$, and because
+$S(n) \ge S_3(n) \ge F_0(n) / n! \to \infty$, we obtain
+$\mathrm{classes}(n, \mathrm{StrictNil3}) / S(n) = S_3(n) / S(n) - 1 / S(n) \to 1$
+(\leandecl{classesStrictNil3\_tendsto\_one}). Second, $\mathrm{Nil3}$ is invariant under
+$m \mapsto m^{\mathrm{op}}$ (as $m^{\mathrm{op}}(m^{\mathrm{op}}(a, b), c) = m(c, m(b, a)) =
+m(m(c, b), a) = z$), the projection from isomorphism classes to equivalence classes is at most
+$2$-to-$1$ so $S_3(n) \le 2 E_3(n)$, and $E_3(n) \le E(n) \le E_3(n) + (S(n) - S_3(n))$. By
+\eqref{eq:main-rate}, $S(n) - S_3(n) \le e^{-n / 3} S_3(n) \le 2 e^{-n / 3} E_3(n)$, giving
+$1 / (1 + 2 e^{-n / 3}) \le E_3(n) / E(n) \le 1$ and thus $E_3(n) / E(n) \to 1$
+(\leandecl{equivClassesNil3\_tendsto\_one}).
+\end{proof}
+
+\section{Formalization in Lean 4}\label{sec:lean}
+
+The complete proof is formalized in Lean~4 over Mathlib in two modules within namespace
+\texttt{Mathoverflow357489} (12,109 lines in total, using 13 selective Mathlib imports):
+\begin{itemize}
+\item \texttt{Mathoverflow357489/LabelledStructure.lean} (7,495 lines): core predicates, finite-set
+  fiber and digraph lemmas, sharp asymptotics and off-peak gaps of $F_0(N)$, the two-sided greedy
+  compression for large complements, and the small-complement nine-parameter stratification,
+  Stage-2 separating frames, and seven-fiber bounds;
+\item \texttt{Mathoverflow357489.lean} (4,614 lines): Stirling bounds, the $d = 0$ constant-action
+  lemma, the pure-core bound, the enriched tight fiber reduction, uniform peak decay and the
+  Kleitman--Rothschild--Spencer theorem (Theorem~\ref{thm:krs}), orbit-stabilizer, two-tier
+  automorphism rigidity, and the resolution of MathOverflow~357489 (Theorem~\ref{thm:main} and
+  Corollary~\ref{cor:variants}).
+\end{itemize}
+The formalization uses zero \texttt{sorry}, zero custom axioms, and zero reflection tactics
+(\texttt{decide} or \texttt{native\_decide}); kernel verification confirms that every exported
+theorem depends strictly on \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+Table~\ref{tab:lean} records the correspondence between the results of the paper and their Lean~4
+declarations (line numbers prefixed \texttt{LS:} lie in
+\texttt{Mathoverflow357489/\allowbreak LabelledStructure.lean}; all others lie in
+\texttt{Mathoverflow357489.lean}).
+
+\begin{table}[ht]
+\centering
+\caption{Principal Lean~4 declarations in \texttt{Mathoverflow357489}.}\label{tab:lean}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.40\textwidth}%
+                   >{\raggedright\arraybackslash}p{0.42\textwidth}%
+                   >{\raggedright\arraybackslash}p{0.12\textwidth}@{}}
+\toprule
+Mathematical component & Lean~4 declaration(s) & Line(s) \\
+\midrule
+Core predicates and class counts &
+  \leandecl{Assoc}, \leandecl{Nil3}; \leandecl{classes}, \leandecl{Iso}, \leandecl{StrictNil3},
+  \leandecl{equivClasses} &
+  \texttt{LS:32, 36}; \texttt{39, 44, 4315, 4419} \\
+Fiber, digraph, and Stirling bounds (\S\ref{subsec:comb}) &
+  \leandecl{sum\_le\_mul\_of\_key}, \leandecl{exists\_indep\_one\_ceil},
+  \leandecl{exists\_indep\_two\_ceil}; \leandecl{log\_choose\_le}, \leandecl{log\_choose\_peak\_le} &
+  \texttt{LS:60, 365, 458}; \texttt{94, 119} \\
+$F_0(N)$ asymptotics and gaps (\S\ref{subsec:f0}) &
+  \leandecl{F0}, \leandecl{phi}, \leandecl{eventually\_log\_F0\_ge},
+  \leandecl{eventually\_phi\_gaps} &
+  \texttt{LS:470, 474, 511, 766} \\
+Large complement (Prop.~\ref{prop:largem}) &
+  \leandecl{exists\_validSteps}, \leandecl{op\_eq\_of\_validSteps\_univ},
+  \leandecl{eventually\_card\_largeM\_le\_F0} &
+  \texttt{LS:956, 1035, 2777} \\
+Stratification and Stage-2 frame (\S\ref{subsec:strat}) &
+  \leandecl{card\_remB1\_le\_sum14}, \leandecl{dParam}, \leandecl{exists\_validFrame},
+  \leandecl{ab0\_eq\_and\_cell}, \leandecl{op\_eq\_of\_smallM\_blocks} &
+  \texttt{LS:3626, 3840, 3884, 4011, 4104} \\
+Seven fibers and off-critical base (\S\ref{subsec:offcrit}) &
+  \leandecl{fiber\_base\_le}, \leandecl{fiber\_lowL\_le}, \leandecl{fiber\_ustar\_le},
+  \leandecl{card\_verySmall\_m1\_le}, \leandecl{log\_base\_tuple\_le} &
+  \texttt{LS:4715, 5248, 5785, 6058, 7234} \\
+Constant action and $q = 0$ (Lem.~\ref{lem:d0-action}, Prop.~\ref{prop:qzero}) &
+  \leandecl{dParam\_zero\_action}, \leandecl{validFrame\_of\_dParam\_zero},
+  \leandecl{card\_peak\_q\_zero\_nonNil3\_le} &
+  \texttt{151, 201, 228} \\
+Enriched tight fiber (\S\ref{subsec:tight}) &
+  \leandecl{commonMulTight}, \leandecl{IsTightFiber}, \leandecl{sum\_le\_commonMulTight\_mul},
+  \leandecl{log\_tight\_common\_le} &
+  \texttt{669, 680, 697, 1137} \\
+Peak decay and split (\S\ref{subsec:branches}) &
+  \leandecl{card\_peak\_branch\_tuple\_le}, \leandecl{fiber\_base\_tight\_le},
+  \leandecl{card\_peak\_smallq\_gd\_le}, \leandecl{eventually\_card\_nonNil3\_split} &
+  \texttt{1473, 1919, 2467, 2944} \\
+KRS theorem (Thm.~\ref{thm:krs}) &
+  \leandecl{F0\_le\_labelledNil3}, \leandecl{eventually\_labelledNonNil3\_div\_le},
+  \leandecl{labelledNil3\_tendsto\_one} &
+  \texttt{3336, 3384, 3435} \\
+Orbit-stabilizer and rigidity (Lems.~\ref{lem:tier1}--\ref{lem:tier2}) &
+  \leandecl{classes\_mul\_factorial\_eq\_sum\_aut}, \leandecl{card\_autSmall\_le},
+  \leandecl{sum\_autLarge\_fiber\_le}, \leandecl{eventually\_sum\_aut\_nonNil3\_le} &
+  \texttt{3471, 3580, 3636, 3878} \\
+Main theorem and corollaries (Thm.~\ref{thm:main}, Cor.~\ref{cor:variants}) &
+  \leandecl{eventually\_classesNonNil3\_div\_le}, \leandecl{mathoverflow\_357489},
+  \leandecl{classesStrictNil3\_tendsto\_one}, \leandecl{equivClassesNil3\_tendsto\_one},
+  \leandecl{summary} &
+  \texttt{4247, 4285, 4321, 4425, 4547} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
+
+\bibitem{Bae20}
+J.~C. Baez, \emph{Are most semigroups nilpotent of degree 3?}, MathOverflow Question~357489, asked
+April 14, 2020 (with comments by B.~Steinberg and Y.~de Cornulier),
+\url{https://mathoverflow.net/questions/357489}.
+
+\bibitem{DJKK12}
+A.~Distler, C.~Jefferson, T.~Kelsey, and L.~Kotthoff, \emph{The semigroups of order 10}, in
+\emph{Principles and Practice of Constraint Programming (CP 2012)}, Lecture Notes in Comput.\ Sci.,
+vol.~7514, Springer, Heidelberg, 2012, pp.~883--899,
+\url{https://doi.org/10.1007/978-3-642-33558-7_63}.
+
+\bibitem{DK14}
+A.~Distler and T.~Kelsey, \emph{The semigroups of order 9 and their automorphism groups}, Semigroup
+Forum \textbf{88} (2014), no.~1, 93--112, \url{https://doi.org/10.1007/s00233-013-9504-9}.
+
+\bibitem{DM12}
+A.~Distler and J.~D. Mitchell, \emph{The number of nilpotent semigroups of degree 3}, Electron.\ J.\
+Combin.\ \textbf{19} (2012), no.~2, Paper~51, 19~pp., \url{https://doi.org/10.37236/2441},
+arXiv:1201.3529.
+
+\bibitem{DFM26}
+I.~Dolinka, D.~G. FitzGerald, and J.~D. Mitchell, \emph{Semirigidity and the enumeration of
+nilpotent semigroups of index three}, Semigroup Forum \textbf{112} (2026), no.~1, 24--47,
+\url{https://doi.org/10.1007/s00233-025-10608-0}, arXiv:2411.00466.
+
+\bibitem{For55}
+G.~E. Forsythe, \emph{SWAC computes 126 distinct semigroups of order 4}, Proc.\ Amer.\ Math.\ Soc.\
+\textbf{6} (1955), no.~3, 443--447, \url{https://doi.org/10.2307/2032786}.
+
+\bibitem{Gri15}
+P.~A. Grillet, \emph{Counting semigroups}, Comm.\ Algebra \textbf{43} (2015), no.~2, 574--596,
+\url{https://doi.org/10.1080/00927872.2013.790036}.
+
+\bibitem{JMS91}
+H.~J\"urgensen, F.~Migliorini, and J.~Sz\'ep, \emph{Semigroups}, Akad\'emiai Kiad\'o, Budapest,
+1991.
+
+\bibitem{KRS76}
+D.~J. Kleitman, B.~R. Rothschild, and J.~H. Spencer, \emph{The number of semigroups of order $n$},
+Proc.\ Amer.\ Math.\ Soc.\ \textbf{55} (1976), no.~1, 227--232,
+\url{https://doi.org/10.2307/2041879}.
+
+\bibitem{KR85}
+V.~Koubek and V.~R\"odl, \emph{Note on the number of monoids of order $n$}, Comment.\ Math.\ Univ.\
+Carolin.\ \textbf{26} (1985), no.~2, 309--314, \url{https://dml.cz/dmlcz/106370}.
+
+\bibitem{OEIS}
+OEIS Foundation Inc., \emph{The On-Line Encyclopedia of Integer Sequences}, sequences A001423
+(semigroups up to isomorphism or anti-isomorphism), A023814 (labelled semigroups), and A027851
+(non-isomorphic semigroups), \url{https://oeis.org}.
+
+\bibitem{SYT94}
+S.~Satoh, K.~Yama, and M.~Tokizawa, \emph{Semigroups of order 8}, Semigroup Forum \textbf{49}
+(1994), no.~1, 7--29, \url{https://doi.org/10.1007/BF02573467}.
+
+\bibitem{Swe24}
+D.~Sweeney, \emph{Do most semigroups have a zero?}, MathOverflow Question~476254, asked August 2,
+2024, \url{https://mathoverflow.net/questions/476254}.
+
+\bibitem{Swe25}
+D.~Sweeney, \emph{Homotopy types of small semigroups}, preprint (2025), arXiv:2502.05276,
+\url{https://arxiv.org/abs/2502.05276}.
+
+\end{thebibliography}
+
+\end{document}

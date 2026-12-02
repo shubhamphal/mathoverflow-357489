@@ -1,0 +1,156 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Almost All Finite Semigroups Are Nilpotent of Degree 3 (MathOverflow 357489)"
+  description: >-
+    Unconditional, completely self-contained Lean 4 resolution of MathOverflow
+    question 357489 (John C. Baez, April 14, 2020, "Are most semigroups
+    nilpotent of degree 3?") and the fifty-year semigroup-theory folklore
+    conjecture that asymptotically almost all finite semigroups up to
+    isomorphism are nilpotent of degree 3, with companion AMS LaTeX paper in
+    paper/mathoverflow_357489.tex. Proves that the proportion S_3(n) / S(n) of
+    isomorphism classes of n-element semigroups (OEIS A027851) that are
+    nilpotent of degree 3 tends to 1 as n tends to infinity, with explicit
+    exponential convergence rate (S(n) - S_3(n)) / S_3(n) <= exp(-(1 / 3) * n)
+    for all sufficiently large n, together with asymptotic density 1 for strict
+    index-3 nilpotent isomorphism classes (excluding the unique null class) and
+    for equivalence classes up to isomorphism and anti-isomorphism
+    (OEIS A001423), as well as a complete, self-contained formalization of the
+    1976 Kleitman-Rothschild-Spencer theorem for labelled semigroups
+    (OEIS A023814) with explicit rate
+    (L(n) - L_3(n)) / L_3(n) <= exp(-(4 / 5) * n).
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.GR", "math.CO"]
+  msc2020: ["20M10", "05A16", "05C30", "20B25"]
+
+sources:
+  - title: "Almost All Finite Semigroups Are Nilpotent of Degree 3"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/mathoverflow_357489.tex"
+    relationship: "other"
+    note: "Complete, self-contained proof of Baez's conjecture (MathOverflow 357489), its explicit exp(-n / 3) convergence rate, the strict index-3 and equivalence-class (OEIS A001423) corollaries, and the Kleitman-Rothschild-Spencer theorem (1976, OEIS A023814) with explicit exp(-4 n / 5) rate via enriched tight peak fibers, orbit-stabilizer weighting, and two-tier automorphism rigidity, accompanied by paper/mathoverflow_357489.tex and paper/mathoverflow_357489.pdf."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Are most semigroups nilpotent of degree 3?"
+    contributors:
+      - name: "John C. Baez"
+        role: "problem-proposer"
+    id: "https://mathoverflow.net/questions/357489"
+    type: "web post"
+    location: "https://mathoverflow.net/questions/357489"
+    relationship: "background"
+    note: "MathOverflow question 357489 (asked April 14, 2020, unedited), posing the conjecture lim_{n -> infinity} S_3(n) / S(n) = 1 for isomorphism classes of n-element semigroups and also asking about equivalence classes up to isomorphism and anti-isomorphism."
+    license: "CC-BY-SA-4.0"
+    author_endorsement: "not-contacted"
+  - title: "The number of semigroups of order n"
+    authors:
+      - "Daniel J. Kleitman"
+      - "Bruce R. Rothschild"
+      - "Joel H. Spencer"
+    id: "https://doi.org/10.2307/2041879"
+    type: "article"
+    location: "Proceedings of the American Mathematical Society 55 (1976), no. 1, 227-232"
+    relationship: "background"
+    note: "Proves asymptotic density 1 of 3-nilpotent semigroups among labelled semigroups of order n (OEIS A023814); re-proved completely from first principles with explicit rate exp(-4 n / 5) in Mathoverflow357489.lean."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "The number of nilpotent semigroups of degree 3"
+    authors:
+      - "Andreas Distler"
+      - "James D. Mitchell"
+    id: "https://doi.org/10.37236/2441"
+    type: "article"
+    location: "Electronic Journal of Combinatorics 19 (2012), no. 2, Paper 51, 19 pp.; arXiv:1201.3529"
+    relationship: "background"
+    note: "Derives exact finite-sum formulas for 3-nilpotent semigroups of order n up to isomorphism and up to equivalence and records the folklore conjecture that almost all finite semigroups are 3-nilpotent."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "Semirigidity and the enumeration of nilpotent semigroups of index three"
+    authors:
+      - "Igor Dolinka"
+      - "D. G. FitzGerald"
+      - "James D. Mitchell"
+    id: "https://doi.org/10.1007/s00233-025-10608-0"
+    type: "article"
+    location: "Semigroup Forum 112 (2026), no. 1, 24-47; arXiv:2411.00466"
+    relationship: "background"
+    note: "Recent study of rigidity and enumeration of index-3 nilpotent finite semigroups noting the open status of the unlabelled asymptotic conjecture."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+
+environment:
+  language: "lean4"
+  language_version: "leanprover/lean4:v4.35.0-rc2"
+  build_command: "lake build"
+  dependencies:
+    - name: "mathlib"
+      url: "https://github.com/leanprover-community/mathlib4"
+      version: "v4.35.0-rc2"
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system constructing and formalizing the two-sided greedy compression for large complements, the nine-parameter small-complement stratification and seven-fiber decomposition, the d = 0 constant-action lemma, the enriched tight peak fiber estimates yielding the quantitative Kleitman-Rothschild-Spencer theorem, and the orbit-stabilizer plus two-tier automorphism rigidity proof of Baez's conjecture in Lean 4, with independent referee and comparator verification and companion AMS LaTeX paper authoring."
+      cost:
+        wall_time: "approximately 3 hours end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from MathOverflow question 357489; formalized across two modules (7,495 and 4,614 lines, both strictly under 10,000 lines) over 13 selective non-deprecated Mathlib imports without sorry, decide, native_decide, maxHeartbeats overrides, or non-standard axioms."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered and formalized the proof in Mathoverflow357489/LabelledStructure.lean and Mathoverflow357489.lean and authored paper/mathoverflow_357489.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and official comparator against a 94-line pure-Mathlib Challenge.lean across all six exported theorems (zero sorry, zero decide or native_decide, zero maxHeartbeats overrides, strictly standard axioms propext, Classical.choice, Quot.sound), verbatim statement-fidelity audit against MathOverflow question 357489, and programmatic declaration and line-number alignment check against paper/mathoverflow_357489.tex."
+
+alignment:
+  namespace: "Mathoverflow357489"
+  statements:
+    - source: "Theorem 1.1 (paper/mathoverflow_357489.tex); affirmative resolution of MathOverflow 357489 (Baez's conjecture, OEIS A027851)"
+      lean: "Mathoverflow357489.mathoverflow_357489"
+      module: "Mathoverflow357489"
+      status: "proved"
+      note: "Proves that the proportion classes(n, Nil3) / classes(n, Assoc) of isomorphism classes of order-n semigroups that are nilpotent of degree 3 tends to 1 as n tends to infinity."
+    - source: "Theorem 1.1 (paper/mathoverflow_357489.tex); quantitative exponential convergence rate for non-3-nilpotent isomorphism classes"
+      lean: "Mathoverflow357489.eventually_classesNonNil3_div_le"
+      module: "Mathoverflow357489"
+      status: "proved"
+      note: "Proves that for all sufficiently large n, (classes(n, Assoc) - classes(n, Nil3)) / classes(n, Nil3) <= exp(-(1 / 3) * n)."
+    - source: "Corollary 1.2 (paper/mathoverflow_357489.tex); asymptotic density 1 for strict index-3 nilpotent isomorphism classes"
+      lean: "Mathoverflow357489.classesStrictNil3_tendsto_one"
+      module: "Mathoverflow357489"
+      status: "proved"
+      note: "Proves that classes(n, StrictNil3) / classes(n, Assoc) tends to 1 as n tends to infinity, excluding the unique null semigroup isomorphism class."
+    - source: "Corollary 1.2 (paper/mathoverflow_357489.tex); asymptotic density 1 for 3-nilpotent equivalence classes (OEIS A001423)"
+      lean: "Mathoverflow357489.equivClassesNil3_tendsto_one"
+      module: "Mathoverflow357489"
+      status: "proved"
+      note: "Proves that equivClasses(n, Nil3) / equivClasses(n, Assoc) (counting up to isomorphism and anti-isomorphism) tends to 1 as n tends to infinity."
+    - source: "Theorem 1.3 (paper/mathoverflow_357489.tex); self-contained Kleitman-Rothschild-Spencer theorem (1976, OEIS A023814)"
+      lean: "Mathoverflow357489.labelledNil3_tendsto_one"
+      module: "Mathoverflow357489"
+      status: "proved"
+      note: "Proves from first principles that labelledNil3(n) / labelledSemigroups(n) tends to 1 as n tends to infinity."
+    - source: "Theorem 1.3 (paper/mathoverflow_357489.tex); quantitative exponential rate for labelled non-3-nilpotent semigroups"
+      lean: "Mathoverflow357489.eventually_labelledNonNil3_div_le"
+      module: "Mathoverflow357489"
+      status: "proved"
+      note: "Proves from first principles that for all sufficiently large n, (labelledSemigroups(n) - labelledNil3(n)) / labelledNil3(n) <= exp(-(4 / 5) * n)."
